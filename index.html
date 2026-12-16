@@ -33,7 +33,7 @@
       -webkit-user-select: none;
       user-select: none;
     }
-    #sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+    #sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
     main {
       position: relative;
       z-index: 1;
@@ -272,7 +272,7 @@
           <canvas id="titleSanta" width="20" height="20" aria-hidden="true"></canvas>
           <h2>SLEIGH THE DAY</h2>
           <p>Hop Santa up through the workshop before it leaves him behind. Dodge presents, toy trains, sleds, carts and reindeer.</p>
-          <p>Ride the candy canes across the hot cocoa river. Collect cookies to spend on new outfits.</p>
+          <p>Ride the candy canes across the hot cocoa river. Every plate of cookies is worth 5. Spend them on new outfits.</p>
           <div class="row">
             <button class="btn" id="playBtn" type="button">PLAY</button>
             <button class="btn alt" id="shopBtn1" type="button">SHOP</button>
@@ -350,7 +350,11 @@
     const mod = (a, n) => ((a % n) + n) % n;
     const lerp = (a, b, t) => a + (b - a) * t;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    function R(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+    // RS = how many real canvas pixels each art pixel gets. Art stays blocky, but movement can land
+    // between art pixels, so scrolling glides instead of jumping a whole art pixel at a time.
+    let RS = 1;
+    const snap = v => Math.round(v * RS) / RS;
+    function R(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(snap(x), snap(y), w, h); }
     function shade(hex, f) {
       const n = parseInt(hex.slice(1), 16);
       const ch = v => clamp(Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f), 0, 255);
@@ -764,6 +768,7 @@
     let startBest = 0, newBestThisRun = false, t = 0, cheerT = 0, shake = 0, deathT = 0, deathKind = 'bonk', fallDir = 1;
     let particles = [], floaters = [], buffered = null, overShown = false;
     // rising screen: starts on the first hop, speeds up with both time and distance, then holds at a cap
+    const COOKIE_BATCH = 5; // each plate of cookies adds this many to the wallet
     const SCROLL_BASE = 2.5, SCROLL_PER_SEC = 0.05, SCROLL_PER_ROW = 0.04, SCROLL_CAP = 10.5; // px per second
     let scrolling = false, runT = 0, scrollSpeed = 0, runCookies = 0, playerSY = 0;
     const walletEl = document.getElementById('wallet');
@@ -996,12 +1001,13 @@
             if (L.type === 'floor' && L.cookie === player.col) {
               L.cookie = -1;
               addScore(50);
-              wallet++; runCookies++;
+              wallet += COOKIE_BATCH; runCookies += COOKIE_BATCH;
               walletEl.textContent = wallet;
               store.set('std_cookies', String(wallet));
               sfx.cookie();
               cheer();
               floaters.push({ x: player.x + 8, wy: player.row * TILE + 22, text: '+50', life: 1.1, max: 1.1, c: '#fff' });
+              floaters.push({ x: player.x + 8, wy: player.row * TILE + 32, text: '+' + COOKIE_BATCH + ' COOKIES', life: 1.4, max: 1.4, c: '#ffcf8a' });
             }
             if (buffered) { const b = buffered; buffered = null; move(b[0], b[1]); }
           }
@@ -1015,6 +1021,10 @@
           else die('cocoa');
           if (state === 'playing' && (player.x < -6 || player.x > W - 10)) die('carried');
         } else if (L && L.type !== 'floor' && L.type !== 'river') {
+          if (L.type === 'conveyor' && player.hopT >= 1) {
+            // the belt carries Santa along; the screen edge stops him instead of pushing him off
+            player.x = clamp(player.x + L.dir * L.speed * dt, 0, (COLS - 1) * TILE);
+          }
           for (const o of L.objs) {
             const sx = laneObjAt(L, o);
             if (player.x + 4 < sx + o.w - 2 && player.x + 12 > sx + 2) { die(o.k); break; }
@@ -1037,8 +1047,8 @@
         if (deathT > 1.25 && !overShown) showOver();
       }
 
-      camY += (camTarget - camY) * Math.min(1, dt * 8);
-      if (Math.abs(camTarget - camY) < 0.2) camY = camTarget;
+      camY += (camTarget - camY) * (1 - Math.exp(-dt * 4.5));
+      if (Math.abs(camTarget - camY) < 0.01) camY = camTarget;
 
       // drop rows far below
       const low = Math.floor(camY / TILE) - 3;
@@ -1158,7 +1168,7 @@
     }
     function drawReindeer(x, y, dir, ph) {
       ctx.save();
-      if (dir < 0) { ctx.translate(Math.round(x) + 24, 0); ctx.scale(-1, 1); x = 0; }
+      if (dir < 0) { ctx.translate(snap(x) + 24, 0); ctx.scale(-1, 1); x = 0; }
       const by = y + (Math.floor(ph * 2) % 2);
       R(x + 4, y + 15, 16, 1, 'rgba(0,0,0,0.2)');
       const f = Math.floor(ph * 2) % 2 ? 1 : -1;
@@ -1176,7 +1186,7 @@
       const cartX = dir > 0 ? x + 10 : x;
       const elfX = dir > 0 ? x - 2 : x + 18;
       const step = Math.floor(ph * 2) % 2;
-      ctx.drawImage(ELF, Math.round(elfX), Math.round(y - 1 + step));
+      ctx.drawImage(ELF, snap(elfX), snap(y - 1 + step));
       R(cartX + 1, y + 15, 20, 1, 'rgba(0,0,0,0.2)');
       R(dir > 0 ? cartX - 2 : cartX + 22, y + 6, 2, 1, '#444');
       R(cartX, y + 5, 22, 8, '#6b7a8f'); R(cartX, y + 5, 22, 1, '#9fb0c6');
@@ -1234,14 +1244,14 @@
       const rowF = state === 'playing' || state === 'title' ? lerp(player.fromRow, player.row, hp < 1 ? hp : 1) : player.row;
       const sy = screenY(rowF);
       playerSY = sy;
-      const px = Math.round(player.x);
+      const px = snap(player.x);
       if (state === 'dying' || state === 'over') {
         const d = deathT;
         if (deathKind === 'splash') {
           const sink = Math.min(16, d * 22);
           ctx.save();
           ctx.beginPath(); ctx.rect(px - 4, sy - 8, 24, 20); ctx.clip();
-          ctx.drawImage(SANTA, px - 2, Math.round(sy + sink) - 4);
+          ctx.drawImage(SANTA, px - 2, snap(sy + sink) - 4);
           ctx.restore();
           const rr = Math.min(10, d * 14);
           R(px + 8 - rr, sy + 11, rr * 2, 1, '#c98d5f');
@@ -1270,10 +1280,12 @@
       const arc = hp < 1 ? Math.sin(Math.PI * hp) * 5 : 0;
       R(px + 3, sy + 15, 10, 1, 'rgba(0,0,0,0.28)');
       const idleBob = hp >= 1 && Math.floor(t * 2) % 2 === 0 ? 0 : 0;
-      ctx.drawImage(hp < 1 ? SANTA_HOP : SANTA, px - 2, Math.round(sy - arc + idleBob) - 4);
+      ctx.drawImage(hp < 1 ? SANTA_HOP : SANTA, px - 2, snap(sy - arc + idleBob) - 4);
     }
 
     function render() {
+      ctx.setTransform(RS, 0, 0, RS, 0, 0);
+      ctx.imageSmoothingEnabled = false;
       ctx.save();
       ctx.clearRect(0, 0, W, H);
       if (shake > 0) ctx.translate(Math.round(rand(-2, 2)), Math.round(rand(-2, 2)));
@@ -1291,7 +1303,7 @@
       }
       for (let r = top; r >= bottom; r--) {
         const L = rows.get(r); if (!L) continue;
-        const y = Math.round(screenY(r));
+        const y = snap(screenY(r));
         if (L.type === 'floor') {
           for (const [c, kind] of L.blocks) drawBlock(kind, c * TILE, y, r, c);
           if (L.cookie >= 0) drawCookie(L.cookie * TILE, y);
@@ -1326,7 +1338,7 @@
       ctx.textAlign = 'center';
       for (const f of floaters) {
         ctx.globalAlpha = clamp(f.life / f.max * 2, 0, 1);
-        const fy = Math.round(H - (f.wy - camY));
+        const fy = snap(H - (f.wy - camY));
         ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, fy + 1);
         ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), fy);
       }
@@ -1416,28 +1428,149 @@
       s = Math.max(1, s);
       cv.style.width = Math.floor(W * s) + 'px';
       cv.style.height = Math.floor(H * s) + 'px';
+      RS = clamp(Math.round(s * (window.devicePixelRatio || 1)), 1, 8);
+      cv.width = W * RS; cv.height = H * RS;
+      ctx.imageSmoothingEnabled = false;
     }
     window.addEventListener('resize', fit);
     fit();
 
-    // ---------- page background snow ----------
+    // ---------- page background: pixel-art winter night ----------
+    // Drawn at 1/3 resolution and scaled up with crisp pixels so it matches the game's look.
     const sky = document.getElementById('sky'), sk = sky.getContext('2d');
-    let flakes = [];
+    const SKY_PX = 3;
+    let SW = 0, SH = 0, stars = [], flakes = [], farHill = [], nearHill = [], pines = [], cabins = [], sleigh = null, sleighWait = 6;
     function sizeSky() {
-      sky.width = window.innerWidth; sky.height = window.innerHeight;
-      flakes = Array.from({ length: Math.round(sky.width * sky.height / 9000) }, () => ({ x: rand(0, sky.width), y: rand(0, sky.height), r: rand(1, 3), v: rand(15, 45), ph: rand(0, 6.28) }));
+      SW = Math.ceil(window.innerWidth / SKY_PX); SH = Math.ceil(window.innerHeight / SKY_PX);
+      sky.width = SW; sky.height = SH;
+      sk.imageSmoothingEnabled = false;
+      stars = Array.from({ length: Math.round(SW * SH / 260) }, () => ({ x: ri(0, SW), y: ri(0, Math.floor(SH * 0.62)), ph: rand(0, 6.28), sp: rand(1, 3), big: Math.random() < 0.08 }));
+      const s1 = rand(0, 100), s2 = rand(0, 100);
+      farHill = Array.from({ length: SW }, (_, x) => Math.round(SH * 0.74 + Math.sin(x * 0.018 + s1) * SH * 0.04 + Math.sin(x * 0.051 + s2) * SH * 0.015));
+      nearHill = Array.from({ length: SW }, (_, x) => Math.round(SH * 0.85 + Math.sin(x * 0.012 + s2) * SH * 0.035 + Math.sin(x * 0.043 + s1) * SH * 0.012));
+      pines = [];
+      for (let x = ri(2, 8); x < SW; x += ri(5, 14)) pines.push({ x, h: ri(6, 12), near: Math.random() < 0.35 });
+      cabins = [];
+      for (let x = ri(10, 40); x < SW - 12; x += ri(45, 110)) cabins.push({ x, ph: rand(0, 6.28) });
+      flakes = Array.from({ length: Math.round(SW * SH / 120) }, () => newFlake(true));
+    }
+    function newFlake(anywhere) {
+      const layer = Math.random();
+      return { x: rand(0, SW), y: anywhere ? rand(0, SH) : rand(-10, -1), layer, v: 6 + layer * 18, s: layer > 0.85 ? 2 : 1, ph: rand(0, 6.28), a: 0.35 + layer * 0.6 };
     }
     sizeSky();
     window.addEventListener('resize', sizeSky);
+
+    function sRect(x, y, w, h, c) { sk.fillStyle = c; sk.fillRect(Math.round(x), Math.round(y), w, h); }
+    function drawPine(x, base, h, dark) {
+      const col = dark ? '#132b33' : '#1d4a45', snowc = dark ? '#8aa3c4' : '#dbe8f7';
+      sRect(x, base - 2, 1, 3, '#2b1d14');
+      for (let i = 0; i < h; i++) {
+        const half = Math.floor((i / h) * (h * 0.45)) ;
+        sRect(x - half, base - 2 - (h - i), half * 2 + 1, 1, col);
+        if (i % 3 === 0 && half > 0) sRect(x - half, base - 2 - (h - i), 1, 1, snowc);
+      }
+      sRect(x, base - 3 - h, 1, 1, snowc);
+    }
+    function drawCabin(x, base, ph, now) {
+      sRect(x, base - 7, 11, 7, '#4a2c1c');
+      sRect(x - 1, base - 9, 13, 2, '#e9f1fb'); sRect(x, base - 10, 11, 1, '#e9f1fb'); sRect(x + 2, base - 11, 7, 1, '#e9f1fb');
+      sRect(x + 8, base - 13, 2, 4, '#3a2418');
+      const flick = 0.75 + 0.25 * Math.sin(now / 160 + ph) * Math.sin(now / 410 + ph * 2);
+      const win = `rgba(255,${Math.round(196 + 30 * flick)},90,${0.75 + 0.25 * flick})`;
+      sRect(x + 2, base - 5, 2, 2, win); sRect(x + 7, base - 5, 2, 2, win);
+      sk.fillStyle = `rgba(255,200,90,${0.10 * flick})`;
+      sk.fillRect(x - 3, base - 8, 17, 9);
+      // chimney smoke
+      for (let i = 0; i < 4; i++) {
+        const k = ((now / 1000 * 0.6 + i * 0.25 + ph) % 1);
+        sk.fillStyle = `rgba(210,220,235,${0.35 * (1 - k)})`;
+        sk.fillRect(Math.round(x + 9 + Math.sin(k * 6 + ph) * 2 + k * 3), Math.round(base - 14 - k * 14), 1 + (k > 0.5 ? 1 : 0), 1);
+      }
+    }
+
     let skyLast = performance.now();
     function skyFrame(now) {
       const dt = Math.min(0.05, (now - skyLast) / 1000); skyLast = now;
-      sk.clearRect(0, 0, sky.width, sky.height);
-      sk.fillStyle = 'rgba(255,255,255,0.7)';
+      const ts = now / 1000;
+      sk.clearRect(0, 0, SW, SH);
+
+      // northern lights: two drifting curtains
+      const bands = [
+        { c: [80, 255, 170], y: 0.16, amp: 0.05, f: 0.011, sp: 0.18, h: 0.16, a: 0.16 },
+        { c: [150, 110, 255], y: 0.24, amp: 0.04, f: 0.016, sp: -0.12, h: 0.11, a: 0.11 }
+      ];
+      for (const b of bands) {
+        for (let x = 0; x < SW; x++) {
+          const yy = SH * b.y + Math.sin(x * b.f + ts * b.sp) * SH * b.amp + Math.sin(x * b.f * 2.7 + ts * b.sp * 1.7) * SH * b.amp * 0.4;
+          const hh = SH * b.h * (0.6 + 0.4 * Math.sin(x * 0.03 + ts * 0.7));
+          const glow = b.a * (0.55 + 0.45 * Math.sin(x * 0.021 - ts * 0.9));
+          const [r, g, bl] = b.c;
+          sk.fillStyle = `rgba(${r},${g},${bl},${glow * 0.35})`; sk.fillRect(x, Math.round(yy - hh), 1, Math.round(hh * 0.5));
+          sk.fillStyle = `rgba(${r},${g},${bl},${glow * 0.7})`; sk.fillRect(x, Math.round(yy - hh * 0.5), 1, Math.round(hh * 0.4));
+          sk.fillStyle = `rgba(${r},${g},${bl},${glow})`; sk.fillRect(x, Math.round(yy - hh * 0.1), 1, 2);
+        }
+      }
+
+      // stars
+      for (const st of stars) {
+        const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(ts * st.sp + st.ph));
+        sk.fillStyle = `rgba(255,255,240,${a})`;
+        sk.fillRect(st.x, st.y, 1, 1);
+        if (st.big && a > 0.8) { sk.fillRect(st.x - 1, st.y, 3, 1); sk.fillRect(st.x, st.y - 1, 1, 3); }
+      }
+
+      // moon with a soft glow
+      const mx = Math.round(SW * 0.14), my = Math.round(SH * 0.14), mr = Math.max(7, Math.round(Math.min(SW, SH) * 0.035));
+      const mg = sk.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 4);
+      mg.addColorStop(0, 'rgba(255,248,220,0.22)'); mg.addColorStop(1, 'rgba(255,248,220,0)');
+      sk.fillStyle = mg; sk.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
+      for (let yy = -mr; yy <= mr; yy++) {
+        const half = Math.round(Math.sqrt(mr * mr - yy * yy));
+        sRect(mx - half, my + yy, half * 2 + 1, 1, '#fff6d8');
+      }
+      sRect(mx - Math.round(mr * 0.4), my - Math.round(mr * 0.2), 2, 2, '#ece0b8');
+      sRect(mx + Math.round(mr * 0.3), my + Math.round(mr * 0.35), 3, 2, '#ece0b8');
+      sRect(mx + Math.round(mr * 0.1), my - Math.round(mr * 0.55), 1, 1, '#ece0b8');
+
+      // Santa's sleigh silhouette crossing the sky now and then
+      if (!sleigh) {
+        sleighWait -= dt;
+        if (sleighWait <= 0) sleigh = { x: -40, y: SH * rand(0.1, 0.3), sp: rand(22, 32) };
+      } else {
+        sleigh.x += sleigh.sp * dt;
+        const sx = Math.round(sleigh.x), sy = Math.round(sleigh.y + Math.sin(sleigh.x * 0.05) * 3);
+        const C = '#0a1222';
+        for (let i = 0; i < 4; i++) {
+          const dx = sx + 14 + i * 6, leg = Math.floor(ts * 8 + i) % 2;
+          sRect(dx, sy, 4, 2, C); sRect(dx + 4, sy - 1, 1, 2, C); sRect(dx + 4, sy - 2, 1, 1, C); sRect(dx + 3, sy - 3, 1, 1, C); sRect(dx + 5, sy - 3, 1, 1, C);
+          sRect(dx + (leg ? 0 : 1), sy + 2, 1, 1, C); sRect(dx + (leg ? 3 : 2), sy + 2, 1, 1, C);
+          if (i === 3) sRect(dx + 5, sy - 1, 1, 1, '#ff4455');
+        }
+        sRect(sx + 9, sy + 1, 6, 1, C);
+        sRect(sx, sy, 9, 3, C); sRect(sx + 1, sy - 2, 3, 2, C); sRect(sx + 5, sy - 3, 3, 3, C); sRect(sx - 1, sy + 3, 11, 1, C);
+        for (let i = 1; i < 10; i++) {
+          if (Math.random() < 0.5) { sk.fillStyle = `rgba(255,220,120,${0.7 - i * 0.07})`; sk.fillRect(sx - i * 3 + ri(-1, 1), sy + 2 + ri(-1, 1), 1, 1); }
+        }
+        if (sleigh.x > SW + 60) { sleigh = null; sleighWait = rand(14, 24); }
+      }
+
+      // far snowy hills with pines
+      for (let x = 0; x < SW; x++) { sRect(x, farHill[x], 1, SH - farHill[x], '#8fa6cc'); sRect(x, farHill[x], 1, 1, '#b8c9e6'); }
+      for (const pn of pines) if (!pn.near) drawPine(pn.x, farHill[Math.min(SW - 1, pn.x)] + 2, pn.h, true);
+      // near hills with cabins and pines
+      for (let x = 0; x < SW; x++) { sRect(x, nearHill[x], 1, SH - nearHill[x], '#dfe9f6'); sRect(x, nearHill[x], 1, 1, '#ffffff'); }
+      for (let x = 0; x < SW; x += 7) sRect(x + ((x / 7) % 3), nearHill[x] + 3 + ((x * 13) % 5), 2, 1, '#c3d3ea');
+      for (const cb of cabins) drawCabin(cb.x, nearHill[Math.min(SW - 1, cb.x + 5)] + 2, cb.ph, now);
+      for (const pn of pines) if (pn.near) drawPine(pn.x, nearHill[Math.min(SW - 1, pn.x)] + 3, pn.h + 3, false);
+
+      // falling snow in three depths
       for (const f of flakes) {
-        f.y += f.v * dt; f.x += Math.sin(now / 1000 + f.ph) * 10 * dt;
-        if (f.y > sky.height) { f.y = -4; f.x = rand(0, sky.width); }
-        sk.fillRect(Math.round(f.x), Math.round(f.y), Math.round(f.r), Math.round(f.r));
+        f.y += f.v * dt; f.x += (Math.sin(ts * (0.6 + f.layer) + f.ph) * 5 + 2) * dt * (0.5 + f.layer);
+        if (f.y > SH) Object.assign(f, newFlake(false));
+        if (f.x > SW + 2) f.x = -2;
+        sk.fillStyle = `rgba(255,255,255,${f.a})`;
+        sk.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s);
       }
       requestAnimationFrame(skyFrame);
     }
