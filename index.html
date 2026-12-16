@@ -1000,14 +1000,12 @@
             const L = rows.get(player.row);
             if (L.type === 'floor' && L.cookie === player.col) {
               L.cookie = -1;
-              addScore(50);
               wallet += COOKIE_BATCH; runCookies += COOKIE_BATCH;
               walletEl.textContent = wallet;
               store.set('std_cookies', String(wallet));
               sfx.cookie();
               cheer();
-              floaters.push({ x: player.x + 8, wy: player.row * TILE + 22, text: '+50', life: 1.1, max: 1.1, c: '#fff' });
-              floaters.push({ x: player.x + 8, wy: player.row * TILE + 32, text: '+' + COOKIE_BATCH + ' COOKIES', life: 1.4, max: 1.4, c: '#ffcf8a' });
+              floaters.push({ x: player.x + 8, wy: player.row * TILE + 26, text: '+' + COOKIE_BATCH + ' COOKIES', life: 1.4, max: 1.4, c: '#ffcf8a' });
             }
             if (buffered) { const b = buffered; buffered = null; move(b[0], b[1]); }
           }
