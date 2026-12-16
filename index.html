@@ -234,8 +234,8 @@
       .help.keys, .hint { display: none; }
     }
     /* ---- showcase mode: shown when the site is previewed inside the holiday tree ---- */
-    .showcase { display: none; }
-    body.preview .showcase { display: block; }
+    .showcase, .sticker { display: none !important; }
+    body.preview .showcase { display: block !important; }
     body.preview .fork-me, body.preview .help, body.preview .pad, body.preview h1 { display: none; }
     .marquee {
       position: fixed; left: -10%; width: 120%; z-index: 3; overflow: hidden; pointer-events: none;
@@ -256,7 +256,7 @@
     @keyframes hopL { 0%, 100% { transform: translateY(0) scaleY(1); } 40% { transform: translateY(-46px) scaleY(1.05); } 80% { transform: translateY(0) scaleY(0.92); } }
     .sticker {
       position: absolute; top: 150px; right: -86px; z-index: 4; width: 170px; height: 170px; border-radius: 50%;
-      display: grid; place-items: center; text-align: center; line-height: 1.5;
+      place-items: center; text-align: center; line-height: 1.5;
       background: radial-gradient(circle at 35% 30%, #fff1c2, var(--gold) 55%, #9a6f12);
       border: 6px solid #fff; color: var(--red); font-size: 22px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
@@ -264,7 +264,7 @@
     }
     @keyframes stick { 50% { transform: rotate(8deg) scale(1.1); } }
     .cane { position: relative; }
-    body.preview .sticker { display: grid; }
+    body.preview .sticker { display: grid !important; }
     .fork-me {
       position: fixed;
       top: 0;
@@ -915,7 +915,7 @@
       rows = new Map();
       gen = { next: 0, zone: 'floor', left: 0, dir: 1 };
       ensureRows(VROWS + 6);
-      player = { col: 6, row: 0, x: 6 * TILE, fromX: 6 * TILE, fromRow: 0, toX: 6 * TILE, hopT: 1 };
+      player = { col: 6, row: 0, x: 6 * TILE, fromX: 6 * TILE, fromRow: 0, toX: 6 * TILE, hopT: 1, slide: 0, lastDx: 0 };
       camY = 0; camTarget = 0; score = 0; maxRow = 0;
       particles = []; floaters = []; buffered = null; overShown = false;
       startBest = best; newBestThisRun = false; cheerT = 0; shake = 0; deathT = 0;
@@ -973,6 +973,7 @@
       const L = rows.get(nr);
       if (L.type === 'floor' && L.blocks.has(nc)) { sfx.bump(); return; }
       player.fromX = player.x; player.fromRow = player.row;
+      player.lastDx = dx; player.slide = 0;
       player.toX = nc * TILE; player.row = nr; player.col = nc; player.hopT = 0;
       sfx.hop();
       scrolling = !DEMO;
@@ -1248,6 +1249,17 @@
     const snow = Array.from({ length: 70 }, () => ({ x: rand(0, W), y: rand(0, H), v: rand(8, 22), ph: rand(0, 6.28), s: Math.random() < 0.2 ? 2 : 1 }));
 
     function laneObjAt(L, o) { return o.x - L.pad; }
+    // Ice: the frozen tile aisles in the Toy Workshop, and the ice floes in the Stables and on the Rooftop.
+    function onIce(L) {
+      if (!L) return false;
+      if (L.type === 'aisle' && L.zone === 0) return true;
+      if (L.type === 'river') {
+        const cx = player.x + 8;
+        const o = L.objs.find(o => { const sx = laneObjAt(L, o); return cx > sx + 1 && cx < sx + o.w - 1; });
+        return !!(o && o.k === 'floe');
+      }
+      return false;
+    }
 
     // Rooftop icicles: a shadow warns for 0.9s, then the icicle drops on that tile.
     function updateIce(L, dt) {
@@ -1303,6 +1315,11 @@
           if (player.hopT >= 1) {
             player.x = player.toX;
             const L = rows.get(player.row);
+            if (onIce(L)) {
+              // icy footing: a sideways hop keeps sliding, a forward hop skids a little
+              player.slide = player.lastDx ? player.lastDx * 80 : pick([-1, 1]) * rand(18, 30);
+              for (let i = 0; i < 6; i++) particles.push({ x: player.x + 8, wy: player.row * TILE + 1, vx: -Math.sign(player.slide) * rand(10, 40), vy: rand(10, 40), g: -150, life: rand(0.25, 0.45), max: 0.45, c: pick(['#ffffff', '#d8ecfb', '#bfe0fa']), s: 1 });
+            }
             if (L.type === 'floor' && L.cookie === player.col) {
               L.cookie = -1;
               runCookies += COOKIE_BATCH;
@@ -1317,6 +1334,17 @@
             }
             if (buffered) { const b = buffered; buffered = null; move(b[0], b[1]); }
           }
+        }
+        if (player.slide && player.hopT >= 1) {
+          player.x += player.slide * dt;
+          player.slide *= Math.exp(-6 * dt);
+          if (Math.abs(player.slide) < 2) player.slide = 0;
+          const Ls = rows.get(player.row);
+          if (Ls.type !== 'river') {
+            const nx = clamp(player.x, 0, (COLS - 1) * TILE);
+            if (nx !== player.x) { player.x = nx; player.slide = 0; }
+          }
+          if (Math.random() < 0.4) particles.push({ x: player.x + 8 - Math.sign(player.slide) * 6, wy: player.row * TILE + 1, vx: 0, vy: rand(5, 15), g: -80, life: 0.25, max: 0.25, c: '#ffffff', s: 1 });
         }
         const rowNow = player.hopT < 0.5 ? player.fromRow : player.row;
         const L = rows.get(rowNow);
