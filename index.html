@@ -68,9 +68,9 @@
     .hud {
       position: absolute;
       top: 0; left: 0; right: 0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
       gap: 8px;
       padding: 8px 10px;
       font-size: 10px;
@@ -78,8 +78,20 @@
       text-shadow: 2px 2px 0 #000;
       pointer-events: none;
     }
-    .hud .label { color: var(--gold); }
-    .hud button { pointer-events: auto; }
+    .hud button { pointer-events: auto; justify-self: end; }
+    .wallet { display: flex; align-items: center; gap: 6px; font-size: 11px; padding-top: 4px; }
+    .wallet img { width: 16px; height: 16px; image-rendering: pixelated; }
+    .score {
+      font-size: clamp(18px, 3vw, 26px);
+      color: var(--gold);
+      text-align: center;
+      line-height: 1.15;
+      text-shadow: 3px 3px 0 var(--red), 5px 5px 0 rgba(0, 0, 0, 0.55);
+    }
+    .score.pop { animation: pop 0.25s ease-out; }
+    @keyframes pop { 0% { transform: scale(1.45); color: #fff; } 100% { transform: scale(1); } }
+    .bestline { font-size: 8px; text-align: center; margin-top: 6px; opacity: 0.9; }
+    .bestline span { color: var(--gold); }
     .mute {
       font: inherit;
       font-size: 9px;
@@ -141,7 +153,41 @@
     .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--red-dark), 0 2px 0 3px var(--snow); }
     .btn:focus-visible { outline: 3px dashed var(--gold); outline-offset: 5px; }
     .hint { font-size: 8px !important; opacity: 0.75; }
-    #titleSanta { image-rendering: pixelated; width: 64px; height: 64px; animation: bob 0.8s steps(2) infinite; }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+    .btn.alt { background: var(--green); box-shadow: 0 5px 0 #1d6b30, 0 5px 0 3px var(--snow); }
+    .btn.alt:hover { background: #38b350; }
+    .btn.alt:active { box-shadow: 0 2px 0 #1d6b30, 0 2px 0 3px var(--snow); }
+    .cookieline { font-size: 9px !important; color: #ffe2b8 !important; display: flex; align-items: center; gap: 6px; }
+    .cookieline img { width: 14px; height: 14px; image-rendering: pixelated; }
+    .shop { justify-content: flex-start; overflow-y: auto; gap: 10px; background: rgba(8, 14, 30, 0.95); padding: 16px 12px; }
+    .shop-top { display: flex; align-items: center; gap: 16px; }
+    #shopPreview { width: 80px; height: 80px; image-rendering: pixelated; background: rgba(255, 255, 255, 0.06); border: 2px solid #3b5180; }
+    .shop .wallet { font-size: 13px; padding: 0; }
+    .shop .wallet img { width: 20px; height: 20px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .tabs button {
+      font: inherit; font-size: 8px; color: var(--snow);
+      background: #1d2d4f; border: 2px solid var(--snow); padding: 8px 8px; cursor: pointer; border-radius: 2px;
+    }
+    .tabs button.active { background: var(--red); }
+    .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; width: 100%; }
+    .item {
+      font: inherit; font-size: 7px; line-height: 1.5; color: var(--snow);
+      background: #13213b; border: 2px solid #3b5180; border-radius: 3px;
+      padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer;
+    }
+    .item canvas { width: 48px; height: 48px; image-rendering: pixelated; }
+    .item .tag { color: #9fb0c6; }
+    .item.owned { border-color: #2f9e44; }
+    .item.owned .tag { color: #7be08f; }
+    .item.equipped { border-color: var(--gold); background: #2a2a1c; }
+    .item.equipped .tag { color: var(--gold); }
+    .item .price { color: var(--gold); display: flex; align-items: center; gap: 4px; }
+    .item .price img { width: 10px; height: 10px; image-rendering: pixelated; }
+    .item:disabled { opacity: 0.45; cursor: not-allowed; }
+    .item:not(:disabled):hover { border-color: var(--snow); }
+    .btn.small { font-size: 11px; padding: 10px 18px; }
+    #titleSanta { image-rendering: pixelated; width: 80px; height: 80px; animation: bob 0.8s steps(2) infinite; }
     @keyframes bob { 50% { transform: translateY(-4px); } }
     .help { font-size: 8px; opacity: 0.7; text-align: center; line-height: 1.7; margin: 0; }
     .pad { display: none; }
@@ -214,17 +260,23 @@
       <div class="frame" id="frame">
         <canvas id="game" width="208" height="256" aria-label="Sleigh the Day game"></canvas>
         <div class="hud">
-          <div><span class="label">SCORE</span> <span id="score">0</span></div>
-          <div><span class="label">BEST</span> <span id="best">0</span></div>
+          <div class="wallet" title="Cookies"><img class="cookieImg" alt="Cookies"><span id="wallet">0</span></div>
+          <div>
+            <div id="score" class="score">0</div>
+            <div class="bestline">BEST <span id="best">0</span></div>
+          </div>
           <button class="mute" id="mute" type="button" aria-label="Toggle sound">SOUND ON</button>
         </div>
 
         <div class="overlay" id="titleScreen">
-          <canvas id="titleSanta" width="16" height="16" aria-hidden="true"></canvas>
+          <canvas id="titleSanta" width="20" height="20" aria-hidden="true"></canvas>
           <h2>SLEIGH THE DAY</h2>
-          <p>Hop Santa through the workshop. Dodge flying presents, toy trains, sleds, carts and reindeer.</p>
-          <p>Ride the candy canes across the hot cocoa river. Grab milk and cookies for bonus points.</p>
-          <button class="btn" id="playBtn" type="button">PLAY</button>
+          <p>Hop Santa up through the workshop before it leaves him behind. Dodge presents, toy trains, sleds, carts and reindeer.</p>
+          <p>Ride the candy canes across the hot cocoa river. Collect cookies to spend on new outfits.</p>
+          <div class="row">
+            <button class="btn" id="playBtn" type="button">PLAY</button>
+            <button class="btn alt" id="shopBtn1" type="button">SHOP</button>
+          </div>
           <p class="hint">Press Space to start</p>
         </div>
 
@@ -236,8 +288,28 @@
             <div>SCORE <b id="finalScore">0</b></div>
             <div>BEST <b id="finalBest">0</b></div>
           </div>
-          <button class="btn" id="restartBtn" type="button">RESTART</button>
+          <p class="cookieline"><img class="cookieImg" alt="">+<span id="runCookies">0</span> THIS RUN &nbsp;·&nbsp; <span id="overWallet">0</span> TOTAL</p>
+          <div class="row">
+            <button class="btn" id="restartBtn" type="button">RESTART</button>
+            <button class="btn alt" id="shopBtn2" type="button">SHOP</button>
+          </div>
           <p class="hint">Press Space to restart</p>
+        </div>
+
+        <div class="overlay shop" id="shopScreen" hidden>
+          <h2>SANTA'S CLOSET</h2>
+          <div class="shop-top">
+            <canvas id="shopPreview" width="20" height="20" aria-label="Santa's current outfit"></canvas>
+            <div class="wallet"><img class="cookieImg" alt="Cookies"><span id="shopWallet">0</span></div>
+          </div>
+          <div class="tabs" id="shopTabs">
+            <button type="button" data-slot="suit" class="active">SUITS</button>
+            <button type="button" data-slot="eyes">EYES</button>
+            <button type="button" data-slot="head">HATS</button>
+            <button type="button" data-slot="neck">NECK</button>
+          </div>
+          <div class="items" id="shopItems"></div>
+          <button class="btn small" id="shopClose" type="button">DONE</button>
         </div>
       </div>
     </div>
@@ -317,12 +389,143 @@
       '..KKKK....KKKK..',
       '.KKKKK....KKKKK.'
     ];
-    const SANTA = makeSprite(santaRows);
-    const SANTA_HOP = makeSprite(santaRows.slice(0, 13).concat([
+    const santaHopRows = santaRows.slice(0, 13).concat([
       '..RRRRRRRRRRRR..',
       '...KKKK..KKKK...',
       '................'
-    ]));
+    ]);
+
+    // ---------- outfits ----------
+    const SHOP = {
+      suit: {
+        classic: { name: 'Classic Red', price: 0, main: '#d62839', dark: '#8e1a26' },
+        green: { name: 'Evergreen', price: 15, main: '#2f9e44', dark: '#1d6b30' },
+        blue: { name: 'Frost Blue', price: 15, main: '#3a7bd5', dark: '#24539a' },
+        purple: { name: 'Sugar Plum', price: 20, main: '#8e44ad', dark: '#5e2a75' },
+        black: { name: 'Midnight', price: 25, main: '#2b2b36', dark: '#15151c' },
+        candy: { name: 'Candy Cane', price: 35, main: '#d62839', dark: '#8e1a26', stripe: true },
+        gold: { name: 'Solid Gold', price: 40, main: '#e0a82e', dark: '#9a6f12' },
+        sweater: { name: 'Ugly Sweater', price: 50, main: '#d62839', dark: '#8e1a26', sweater: true }
+      },
+      eyes: {
+        none: { name: 'No Glasses', price: 0 },
+        shades: { name: 'Sunglasses', price: 10 },
+        threeD: { name: '3D Glasses', price: 15 },
+        stars: { name: 'Star Specs', price: 20 }
+      },
+      head: {
+        none: { name: 'Santa Hat', price: 0 },
+        antlers: { name: 'Antlers', price: 15 },
+        elf: { name: 'Elf Hat', price: 20 },
+        tophat: { name: 'Top Hat', price: 30 },
+        crown: { name: 'Royal Crown', price: 60 }
+      },
+      neck: {
+        none: { name: 'Nothing', price: 0 },
+        scarf: { name: 'Cozy Scarf', price: 10 },
+        bowtie: { name: 'Gold Bow Tie', price: 12 },
+        bells: { name: 'Jingle Bells', price: 20 }
+      }
+    };
+    const DEFAULT_OUTFIT = { suit: 'classic', eyes: 'none', head: 'none', neck: 'none' };
+    let outfit = { ...DEFAULT_OUTFIT };
+    try { const o = JSON.parse(store.get('std_outfit', 'null')); if (o) for (const k in DEFAULT_OUTFIT) if (SHOP[k][o[k]]) outfit[k] = o[k]; } catch (e) { /* bad saved data */ }
+    let owned = new Set();
+    try { owned = new Set(JSON.parse(store.get('std_owned', '[]'))); } catch (e) { /* bad saved data */ }
+    let wallet = parseInt(store.get('std_cookies', '0'), 10) || 0;
+    const isOwned = (slot, id) => SHOP[slot][id].price === 0 || owned.has(slot + ':' + id);
+
+    // Builds a 20x20 Santa with the outfit applied. The base 16x16 art sits at offset (2,4)
+    // so hats and antlers have room above it.
+    function composeSanta(o, hop) {
+      const c = document.createElement('canvas');
+      c.width = 20; c.height = 20;
+      const x = c.getContext('2d');
+      const px = (cx, cy, col) => { x.fillStyle = col; x.fillRect(cx + 2, cy + 4, 1, 1); };
+      const S = SHOP.suit[o.suit] || SHOP.suit.classic;
+      const swapHat = o.head === 'elf' || o.head === 'tophat' || o.head === 'crown';
+      (hop ? santaHopRows : santaRows).forEach((row, y) => [...row].forEach((ch, i) => {
+        if (ch === '.') return;
+        if (y < 3 && swapHat) return;
+        let col = PAL[ch];
+        if (ch === 'R' || ch === 'r') {
+          col = ch === 'R' ? S.main : S.dark;
+          if (S.stripe && y >= 8 && y % 3 === 0) col = '#f6f7fb';
+          if (S.stripe && y < 3 && (i + y) % 3 === 0) col = '#f6f7fb';
+          if (S.sweater && ch === 'R' && y >= 9 && y <= 12) {
+            if (y === 9 || y === 12) col = i % 2 ? '#2f9e44' : '#f6f7fb';
+            else if ((i + y) % 4 === 0) col = '#2f9e44';
+            else if ((i + y) % 4 === 2) col = '#f2c14e';
+          }
+        }
+        px(i, y, col);
+      }));
+      const Y = '#f2c14e', K = '#1c1c28', G = '#2f9e44', Wh = '#f6f7fb';
+      if (o.head === 'antlers') {
+        [[3, 2], [3, 1], [3, 0], [2, -1], [4, -1], [2, -2], [14, 2], [14, 1], [14, 0], [13, -1], [15, -1], [15, -2]].forEach(([a, b]) => px(a, b, '#c8a165'));
+        px(2, -2, '#a07d45'); px(15, -2, '#a07d45');
+      } else if (o.head === 'elf') {
+        const rowsElf = [[-3, [8]], [-2, [7, 8]], [-1, [7, 8, 9]], [0, [6, 7, 8, 9]], [1, [5, 6, 7, 8, 9, 10]], [2, [4, 5, 6, 7, 8, 9, 10, 11]]];
+        rowsElf.forEach(([yy, xs]) => xs.forEach((xx, k) => px(xx, yy, k === xs.length - 1 && xs.length > 1 ? '#1d6b30' : G)));
+        px(9, -4, Y); px(10, -4, Y);
+      } else if (o.head === 'tophat') {
+        for (let yy = -3; yy <= 1; yy++) for (let xx = 5; xx <= 10; xx++) px(xx, yy, K);
+        for (let yy = -3; yy <= 0; yy++) px(6, yy, '#3a3a48');
+        for (let xx = 5; xx <= 10; xx++) px(xx, 1, '#d62839');
+        for (let xx = 3; xx <= 12; xx++) px(xx, 2, K);
+        px(9, 1, '#2f9e44');
+      } else if (o.head === 'crown') {
+        for (let xx = 4; xx <= 11; xx++) { px(xx, 2, Y); px(xx, 1, Y); }
+        [4, 7, 8, 11].forEach(xx => px(xx, 0, Y));
+        [4, 11].forEach(xx => px(xx, -1, Y));
+        px(5, 2, '#fff1c2'); px(6, 1, '#d62839'); px(9, 1, '#3a7bd5'); px(7, -1, '#fff1c2');
+      }
+      if (o.eyes === 'shades') {
+        for (let xx = 4; xx <= 11; xx++) px(xx, 4, K);
+        px(5, 4, '#7fd3ff'); px(9, 4, '#7fd3ff');
+      } else if (o.eyes === 'threeD') {
+        for (let xx = 4; xx <= 11; xx++) px(xx, 4, Wh);
+        px(5, 4, '#ff3344'); px(6, 4, '#ff3344'); px(9, 4, '#33a3ff'); px(10, 4, '#33a3ff');
+      } else if (o.eyes === 'stars') {
+        for (const e of [6, 9]) { px(e, 4, '#ff7ad9'); px(e - 1, 4, Y); px(e + 1, 4, Y); px(e, 3, Y); px(e, 5, Y); }
+      }
+      if (o.neck === 'scarf') {
+        for (let xx = 2; xx <= 13; xx++) px(xx, 8, (xx >> 1) % 2 ? Wh : G);
+        px(12, 9, G); px(12, 10, Wh); px(13, 10, G);
+      } else if (o.neck === 'bowtie') {
+        px(5, 8, Y); px(6, 8, Y); px(7, 8, '#c9952a'); px(8, 8, '#c9952a'); px(9, 8, Y); px(10, 8, Y);
+        px(5, 7, Y); px(10, 7, Y); px(5, 9, Y); px(10, 9, Y);
+      } else if (o.neck === 'bells') {
+        for (let xx = 4; xx <= 11; xx++) px(xx, 8, '#c9952a');
+        [5, 8, 11].forEach(xx => { px(xx, 9, Y); px(xx, 10, '#c9952a'); });
+      }
+      return c;
+    }
+    let SANTA, SANTA_HOP;
+    function refreshSanta() {
+      SANTA = composeSanta(outfit, false);
+      SANTA_HOP = composeSanta(outfit, true);
+      for (const id of ['titleSanta', 'shopPreview']) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const g = el.getContext('2d');
+        g.clearRect(0, 0, 20, 20);
+        g.drawImage(SANTA, 0, 0);
+      }
+    }
+
+    function cookieIconURL() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 12;
+      const x = c.getContext('2d');
+      const f = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+      f(3, 1, 6, 1, '#c68642'); f(2, 2, 8, 1, '#c68642'); f(1, 3, 10, 6, '#c68642'); f(2, 9, 8, 1, '#c68642'); f(3, 10, 6, 1, '#a86a30');
+      f(1, 8, 10, 1, '#a86a30');
+      f(4, 4, 1, 1, '#5c3a1a'); f(7, 3, 1, 1, '#5c3a1a'); f(3, 7, 1, 1, '#5c3a1a'); f(8, 6, 1, 1, '#5c3a1a'); f(6, 7, 1, 1, '#5c3a1a');
+      return c.toDataURL();
+    }
+    const COOKIE_URL = cookieIconURL();
+    document.querySelectorAll('.cookieImg').forEach(i => { i.src = COOKIE_URL; });
     const elfRows = [
       '........G.......',
       '.......GG.......',
@@ -346,10 +549,7 @@
     elfUpRows[9] = '...S.GGGGGG.S...';
     elfUpRows[11] = '....GGGYYGGG....';
     const ELF_UP = makeSprite(elfUpRows);
-    {
-      const tc = document.getElementById('titleSanta').getContext('2d');
-      tc.drawImage(SANTA, 0, 0);
-    }
+    refreshSanta();
 
     const GIFT_COLORS = ['#d62839', '#2f9e44', '#3a7bd5', '#8e44ad', '#e67e22', '#16a085'];
     const GIFTS = GIFT_COLORS.map(c => ({ c, hi: shade(c, 0.35), lo: shade(c, -0.35) }));
@@ -502,7 +702,7 @@
         const k = Math.random();
         L.blocks.set(c, k < 0.5 ? 'bench' : k < 0.75 ? 'tree' : 'gifts');
       }
-      if (Math.random() < 0.22) {
+      if (Math.random() < 0.3) {
         const free = [];
         for (let c = 0; c < COLS; c++) if (!L.blocks.has(c)) free.push(c);
         L.cookie = pick(free);
@@ -558,10 +758,16 @@
     // ---------- game state ----------
     const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
     const titleScreen = document.getElementById('titleScreen'), overScreen = document.getElementById('overScreen');
+    const shopScreen = document.getElementById('shopScreen');
     const muteBtn = document.getElementById('mute');
     let state = 'title', player, camY, camTarget, score, maxRow, best = parseInt(store.get('std_best', '0'), 10) || 0;
     let startBest = 0, newBestThisRun = false, t = 0, cheerT = 0, shake = 0, deathT = 0, deathKind = 'bonk', fallDir = 1;
     let particles = [], floaters = [], buffered = null, overShown = false;
+    // rising screen: starts on the first hop, speeds up with both time and distance, then holds at a cap
+    const SCROLL_BASE = 2.5, SCROLL_PER_SEC = 0.05, SCROLL_PER_ROW = 0.04, SCROLL_CAP = 10.5; // px per second
+    let scrolling = false, runT = 0, scrollSpeed = 0, runCookies = 0, playerSY = 0;
+    const walletEl = document.getElementById('wallet');
+    walletEl.textContent = wallet;
     bestEl.textContent = best;
     setMuted(A.muted);
 
@@ -572,7 +778,8 @@
       reindeer: 'Trampled by a reindeer',
       cart: "Rammed by an elf's toy cart",
       cocoa: 'Fell into the hot cocoa',
-      carried: 'Swept away down the cocoa river'
+      carried: 'Swept away down the cocoa river',
+      timeout: 'Too slow! The workshop left you behind'
     };
     let cause = '';
 
@@ -584,6 +791,7 @@
       camY = 0; camTarget = 0; score = 0; maxRow = 0;
       particles = []; floaters = []; buffered = null; overShown = false;
       startBest = best; newBestThisRun = false; cheerT = 0; shake = 0; deathT = 0;
+      scrolling = false; runT = 0; scrollSpeed = 0; runCookies = 0;
       scoreEl.textContent = '0';
     }
 
@@ -593,12 +801,16 @@
       state = 'playing';
       titleScreen.hidden = true;
       overScreen.hidden = true;
+      shopScreen.hidden = true;
       cv.focus && cv.focus();
     }
 
     function addScore(n) {
       score += n;
       scoreEl.textContent = score;
+      scoreEl.classList.remove('pop');
+      void scoreEl.offsetWidth;
+      scoreEl.classList.add('pop');
       if (score > best) {
         best = score;
         bestEl.textContent = best;
@@ -635,6 +847,7 @@
       player.fromX = player.x; player.fromRow = player.row;
       player.toX = nc * TILE; player.row = nr; player.col = nc; player.hopT = 0;
       sfx.hop();
+      scrolling = true;
       if (nr > maxRow) { addScore(10 * (nr - maxRow)); maxRow = nr; }
     }
 
@@ -645,6 +858,7 @@
       cause = CAUSES[kind] || CAUSES.present;
       deathKind = (kind === 'cocoa' || kind === 'carried') ? 'splash' : 'bonk';
       fallDir = Math.random() < 0.5 ? -1 : 1;
+      if (kind === 'timeout') camTarget = Math.max(0, camY - 24); // ease back so the fall is visible
       shake = deathKind === 'bonk' ? 0.35 : 0.15;
       const px = player.x + 8, wy = player.row * TILE + 8;
       if (deathKind === 'bonk') {
@@ -663,9 +877,88 @@
       document.getElementById('finalScore').textContent = score;
       document.getElementById('finalBest').textContent = best;
       document.getElementById('newBest').hidden = !(newBestThisRun || (startBest === 0 && score > 0 && score >= best));
+      document.getElementById('runCookies').textContent = runCookies;
+      document.getElementById('overWallet').textContent = wallet;
       overScreen.hidden = false;
       document.getElementById('restartBtn').focus({ preventScroll: true });
     }
+
+    // ---------- shop ----------
+    let shopSlot = 'suit', shopReturn = null;
+    function openShop() {
+      if (state !== 'title' && state !== 'over') return;
+      shopReturn = state === 'title' ? titleScreen : overScreen;
+      shopReturn.hidden = true;
+      shopScreen.hidden = false;
+      renderShop();
+      shopScreen.scrollTop = 0;
+    }
+    function closeShop() {
+      shopScreen.hidden = true;
+      if (shopReturn) {
+        shopReturn.hidden = false;
+        if (shopReturn === overScreen) document.getElementById('overWallet').textContent = wallet;
+      }
+      shopReturn = null;
+    }
+    function saveCloset() {
+      store.set('std_outfit', JSON.stringify(outfit));
+      store.set('std_owned', JSON.stringify([...owned]));
+      store.set('std_cookies', String(wallet));
+      walletEl.textContent = wallet;
+    }
+    function renderShop() {
+      document.getElementById('shopWallet').textContent = wallet;
+      document.querySelectorAll('#shopTabs button').forEach(b => b.classList.toggle('active', b.dataset.slot === shopSlot));
+      const box = document.getElementById('shopItems');
+      box.innerHTML = '';
+      for (const [id, item] of Object.entries(SHOP[shopSlot])) {
+        const have = isOwned(shopSlot, id), wearing = outfit[shopSlot] === id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item' + (wearing ? ' equipped' : have ? ' owned' : '');
+        const cv2 = document.createElement('canvas');
+        cv2.width = 20; cv2.height = 20;
+        cv2.getContext('2d').drawImage(composeSanta({ ...outfit, [shopSlot]: id }, false), 0, 0);
+        btn.appendChild(cv2);
+        const nm = document.createElement('span');
+        nm.textContent = item.name.toUpperCase();
+        btn.appendChild(nm);
+        const tag = document.createElement('span');
+        if (wearing) { tag.className = 'tag'; tag.textContent = 'WEARING'; }
+        else if (have) { tag.className = 'tag'; tag.textContent = 'WEAR'; }
+        else {
+          tag.className = 'price';
+          const im = document.createElement('img'); im.src = COOKIE_URL; im.alt = '';
+          tag.appendChild(im);
+          tag.appendChild(document.createTextNode(item.price));
+          if (wallet < item.price) { btn.disabled = true; btn.title = `Need ${item.price - wallet} more cookies`; }
+        }
+        btn.appendChild(tag);
+        btn.setAttribute('aria-label', `${item.name}, ${wearing ? 'wearing' : have ? 'owned' : item.price + ' cookies'}`);
+        btn.addEventListener('click', () => {
+          initAudio();
+          if (!isOwned(shopSlot, id)) {
+            if (wallet < item.price) return;
+            wallet -= item.price;
+            owned.add(shopSlot + ':' + id);
+            sfx.best();
+          } else {
+            sfx.hop();
+          }
+          if (outfit[shopSlot] === id && shopSlot !== 'suit' && id !== 'none') outfit[shopSlot] = 'none';
+          else outfit[shopSlot] = id;
+          saveCloset();
+          refreshSanta();
+          renderShop();
+        });
+        box.appendChild(btn);
+      }
+    }
+    document.querySelectorAll('#shopTabs button').forEach(b => b.addEventListener('click', () => { shopSlot = b.dataset.slot; renderShop(); }));
+    document.getElementById('shopBtn1').addEventListener('click', openShop);
+    document.getElementById('shopBtn2').addEventListener('click', openShop);
+    document.getElementById('shopClose').addEventListener('click', closeShop);
 
     // ---------- update ----------
     const snow = Array.from({ length: 70 }, () => ({ x: rand(0, W), y: rand(0, H), v: rand(8, 22), ph: rand(0, 6.28), s: Math.random() < 0.2 ? 2 : 1 }));
@@ -703,6 +996,9 @@
             if (L.type === 'floor' && L.cookie === player.col) {
               L.cookie = -1;
               addScore(50);
+              wallet++; runCookies++;
+              walletEl.textContent = wallet;
+              store.set('std_cookies', String(wallet));
               sfx.cookie();
               cheer();
               floaters.push({ x: player.x + 8, wy: player.row * TILE + 22, text: '+50', life: 1.1, max: 1.1, c: '#fff' });
@@ -724,7 +1020,16 @@
             if (player.x + 4 < sx + o.w - 2 && player.x + 12 > sx + 2) { die(o.k); break; }
           }
         }
+        if (scrolling) {
+          runT += dt;
+          scrollSpeed = Math.min(SCROLL_CAP, SCROLL_BASE + SCROLL_PER_SEC * runT + SCROLL_PER_ROW * maxRow);
+          camTarget += scrollSpeed * dt;
+        }
         camTarget = Math.max(camTarget, (player.row - 4) * TILE);
+        if (state === 'playing') {
+          const rowF = player.hopT < 1 ? lerp(player.fromRow, player.row, player.hopT) : player.row;
+          if (H - (rowF * TILE - camY) - TILE > H - 7) die('timeout');
+        }
       }
 
       if (state === 'dying') {
@@ -928,6 +1233,7 @@
       const hp = player.hopT;
       const rowF = state === 'playing' || state === 'title' ? lerp(player.fromRow, player.row, hp < 1 ? hp : 1) : player.row;
       const sy = screenY(rowF);
+      playerSY = sy;
       const px = Math.round(player.x);
       if (state === 'dying' || state === 'over') {
         const d = deathT;
@@ -935,7 +1241,7 @@
           const sink = Math.min(16, d * 22);
           ctx.save();
           ctx.beginPath(); ctx.rect(px - 4, sy - 8, 24, 20); ctx.clip();
-          ctx.drawImage(SANTA, px, Math.round(sy + sink));
+          ctx.drawImage(SANTA, px - 2, Math.round(sy + sink) - 4);
           ctx.restore();
           const rr = Math.min(10, d * 14);
           R(px + 8 - rr, sy + 11, rr * 2, 1, '#c98d5f');
@@ -949,7 +1255,7 @@
         ctx.save();
         ctx.translate(px + 8, sy + 15 + bounce);
         ctx.rotate(ang);
-        ctx.drawImage(SANTA, -8, -15);
+        ctx.drawImage(SANTA, -10, -19);
         ctx.restore();
         if (d > 0.3) {
           const hx = px + 8 + Math.sin(ang) * 11, hy = sy + 15 - Math.cos(ang) * 11 - 4;
@@ -964,7 +1270,7 @@
       const arc = hp < 1 ? Math.sin(Math.PI * hp) * 5 : 0;
       R(px + 3, sy + 15, 10, 1, 'rgba(0,0,0,0.28)');
       const idleBob = hp >= 1 && Math.floor(t * 2) % 2 === 0 ? 0 : 0;
-      ctx.drawImage(hp < 1 ? SANTA_HOP : SANTA, px, Math.round(sy - arc + idleBob));
+      ctx.drawImage(hp < 1 ? SANTA_HOP : SANTA, px - 2, Math.round(sy - arc + idleBob) - 4);
     }
 
     function render() {
@@ -1028,9 +1334,25 @@
       ctx.restore();
 
       for (const s of snow) R(s.x, s.y, s.s, s.s, 'rgba(255,255,255,0.85)');
-      const g = ctx.createLinearGradient(0, 0, 0, 28);
-      g.addColorStop(0, 'rgba(8,14,30,0.75)'); g.addColorStop(1, 'rgba(8,14,30,0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, 28);
+      const g = ctx.createLinearGradient(0, 0, 0, 44);
+      g.addColorStop(0, 'rgba(8,14,30,0.8)'); g.addColorStop(1, 'rgba(8,14,30,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, 44);
+
+      // hurry warning when the rising screen is about to catch Santa
+      if (state === 'playing' && scrolling) {
+        const danger = clamp((playerSY - (H - 60)) / 48, 0, 1);
+        if (danger > 0) {
+          const pulse = 0.6 + 0.4 * Math.sin(t * 12);
+          const hg = ctx.createLinearGradient(0, H - 44, 0, H);
+          hg.addColorStop(0, 'rgba(214,40,57,0)'); hg.addColorStop(1, `rgba(214,40,57,${0.6 * danger * pulse})`);
+          ctx.fillStyle = hg; ctx.fillRect(0, H - 44, W, 44);
+          if (danger > 0.25) {
+            ctx.font = '8px "Press Start 2P", monospace'; ctx.textAlign = 'center';
+            ctx.fillStyle = '#000'; ctx.fillText('HURRY!', W / 2 + 1, H - 33);
+            ctx.fillStyle = Math.floor(t * 6) % 2 ? '#ffffff' : '#ffd84d'; ctx.fillText('HURRY!', W / 2, H - 34);
+          }
+        }
+      }
     }
 
     // ---------- loop ----------
@@ -1053,6 +1375,7 @@
         return;
       }
       if (e.code === 'KeyM') { initAudio(); setMuted(!A.muted); return; }
+      if (!shopScreen.hidden) { if (e.code === 'Escape') closeShop(); return; }
       if (e.code === 'Space' || e.code === 'Enter') {
         if (state === 'title' || state === 'over') { e.preventDefault(); startGame(); }
         else if (state === 'playing' && e.code === 'Space') { e.preventDefault(); move(0, 1); }
@@ -1064,7 +1387,7 @@
     document.querySelectorAll('.pad button').forEach(b => {
       b.addEventListener('pointerdown', e => {
         e.preventDefault();
-        if (state === 'title' || state === 'over') { if (b.dataset.dir === 'up') startGame(); return; }
+        if (state === 'title' || state === 'over') { if (b.dataset.dir === 'up' && shopScreen.hidden) startGame(); return; }
         move(...DIRS[b.dataset.dir]);
       });
     });
